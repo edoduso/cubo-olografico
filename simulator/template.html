@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cubo di Silvi · simulatore</title>
+<meta name="claude:search" content="Simulatore di un cubo olografico da comodino: mostra l'orologio scritto a mano con meteo animato, alternato a illustrazioni in stile acquerello e scritte tremolanti. Si può accelerare il tempo, cambiare meteo, passare dal giorno alla notte e inviare un messaggio di prova. Interfaccia scura con anteprima quadrata e pannello di controlli.">
+<style>
+  /* ---------------------------------------------------------------------------
+     Simulatore del cubo olografico. Lo schermo è disegnato dal CODICE DEL
+     FIRMWARE compilato in WebAssembly: ciò che vedi qui è ciò che vedrà il cubo.
+     --------------------------------------------------------------------------- */
+  :root {
+    --bg: #0b0b0c; --panel: #141416; --line: #26262a; --fg: #efefef; --mut: #8b8b90;
+    --acc: #ffd66e; --r: 12px; --gap: 16px;
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); }
+  header { padding: 28px 32px 8px; }
+  h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: .01em; }
+  header p { margin: 4px 0 0; color: var(--mut); }
+  main { display: grid; grid-template-columns: minmax(340px, 560px) minmax(300px, 420px);
+         gap: 32px; padding: 24px 32px 48px; align-items: start; justify-content: center; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+
+  /* --- Il cubo -------------------------------------------------------------- */
+  .stage { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  .cube { position: relative; width: min(100%, 520px); aspect-ratio: 1; border-radius: 18px;
+          background: radial-gradient(120% 90% at 50% 10%, #1b1d22 0%, #08080a 70%);
+          box-shadow: inset 0 0 0 1px #2a2d33, inset 0 0 60px rgba(120,160,255,.06), 0 30px 80px rgba(0,0,0,.6);
+          display: grid; place-items: center; overflow: hidden; }
+  .cube::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+          background: linear-gradient(135deg, rgba(255,255,255,.07) 0%, transparent 38%); }
+  .screen { position: relative; width: 92%; aspect-ratio: 1; }
+  .screen canvas, .screen img { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .screen canvas { image-rendering: auto; }   /* sul cubo (1,3") i pixel non si vedono */
+  .screen img { object-fit: contain; display: none; }
+  .meta { width: min(100%, 520px); display: flex; justify-content: space-between; color: var(--mut); }
+  .meta b { color: var(--fg); font-weight: 600; }
+  .bar { width: min(100%, 520px); height: 3px; background: var(--line); border-radius: 2px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--acc); }
+
+  /* --- Pannello ------------------------------------------------------------- */
+  .panel { display: flex; flex-direction: column; gap: var(--gap); }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; }
+  h2 { margin: 0 0 12px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--acc); font-weight: 600; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .row + .row { margin-top: 10px; }
+  label { color: var(--mut); min-width: 92px; }
+  button, select, input { font: inherit; color: var(--fg); background: #1e1e22; border: 1px solid var(--line);
+          border-radius: 8px; padding: 7px 12px; }
+  button { cursor: pointer; } button:hover { border-color: #3a3a40; }
+  button.on, button.acc { background: var(--acc); color: #141414; border-color: var(--acc); }
+  input[type=text] { flex: 1; min-width: 140px; }
+  input[type=range] { flex: 1; accent-color: var(--acc); }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; background: transparent; }
+  .seg button.on { background: var(--acc); color: #141414; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .stat { background: #101012; border-radius: 8px; padding: 10px; }
+  .stat b { display: block; font-size: 18px; } .stat span { color: var(--mut); font-size: 12px; }
+  ol { margin: 0; padding-left: 18px; color: var(--mut); max-height: 132px; overflow: auto; }
+  ol li b { color: var(--fg); font-weight: 500; }
+  .note { color: var(--mut); font-size: 12px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Cubo di Silvi · simulatore</h1>
+  <p>Lo schermo è disegnato dallo stesso codice che girerà sul cubo, compilato per il browser.</p>
+</header>
+
+<main>
+  <div class="stage">
+    <div class="cube"><div class="screen">
+      <canvas id="lcd" width="240" height="240"></canvas>
+      <img id="media" alt="">
+    </div></div>
+    <div class="bar"><i id="progress"></i></div>
+    <div class="meta"><span>Ora: <b id="slot">—</b></span><span id="clocktxt">—</span></div>
+  </div>
+
+  <div class="panel">
+    <section>
+      <h2>Tempo</h2>
+      <div class="row">
+        <button id="play" class="acc">Pausa</button>
+        <div class="seg" id="speed">
+          <button data-v="1" class="on">1×</button><button data-v="5">5×</button>
+          <button data-v="20">20×</button><button data-v="100">100×</button>
+        </div>
+        <button id="skip">Avanti</button>
+      </div>
+      <div class="row">
+        <label>Vai alle</label>
+        <div class="seg" id="jump">
+          <button data-h="8">8:00</button><button data-h="14">14:00</button>
+          <button data-h="19.9">19:54</button><button data-h="23">23:00</button><button data-h="3">3:00</button>
+        </div>
+      </div>
+      <p class="note">Dalle 20 alle 7 è notte: luminosità bassa e orologio per l'85% del tempo.</p>
+    </section>
+
+    <section>
+      <h2>Meteo</h2>
+      <div class="row">
+        <label>Cielo</label>
+        <select id="wmo">
+          <option value="0">Sereno</option><option value="2">Poco nuvoloso</option>
+          <option value="3">Nuvoloso</option><option value="45">Nebbia</option>
+          <option value="53">Pioggerella</option><option value="63">Pioggia</option>
+          <option value="73">Neve</option><option value="95">Temporale</option>
+        </select>
+      </div>
+      <div class="row"><label>Temperatura</label><input type="range" id="temp" min="-15" max="38" value="7"><span id="tempv">7°</span></div>
+    </section>
+
+    <section>
+      <h2>Messaggio da Edo</h2>
+      <div class="row"><input type="text" id="msg" placeholder="es. Bustina stasera?"><button class="acc" id="send">Invia</button></div>
+      <div class="row"><button id="clearmsg">Cancella messaggio</button></div>
+      <p class="note">All'arrivo resta a tutto schermo 5 minuti (di notte aspetta le 7), poi per 48 ore esce un contenuto sì e uno no e sull'orologio compare la bustina.</p>
+    </section>
+
+    <section>
+      <h2>Data speciale</h2>
+      <div class="row"><input type="text" id="special" value="Buon Natale Silvi!"><button id="spbtn">Oggi è il giorno</button></div>
+      <div class="row"><button id="setup">Mostra schermata Wi-Fi</button></div>
+    </section>
+
+    <section>
+      <h2>Statistiche</h2>
+      <div class="stats">
+        <div class="stat"><b id="sharec">—</b><span>tempo dell'orologio</span></div>
+        <div class="stat"><b id="count">0</b><span>contenuti mostrati</span></div>
+      </div>
+      <div class="row" style="margin-top:12px"><ol id="log"></ol></div>
+    </section>
+  </div>
+</main>
+
+<script>
+// Dati incorporati dal build (simulator/make_page.py)
+const WASM_B64 = "%%WASM%%";
+const SCENES = %%SCENES%%;
+const SCRITTE = %%SCRITTE%%;
+
+const KIND = ["Orologio", "Scena", "Scritta", "Messaggio", "Data speciale"];
+const NIGHT_START = 20, NIGHT_END = 7;
+const $ = id => document.getElementById(id);
+
+let ex, fb, img;                   // export WebAssembly, framebuffer, ImageData
+let speed = 1, running = true;
+let simMs = 0;                     // millisecondi del cubo dall'accensione
+let wall = new Date(); wall.setHours(21, 47, 0, 0);
+let msgUntil = 0, msgPending = false, special = false, setupMode = false;
+let lastReal = performance.now(), clockTime = 0, totalTime = 0, shown = 0;
+let curKind = 0, curStart = 0, curDur = 1;
+
+function writeText(s) {
+  const bytes = new TextEncoder().encode(s + "\0");
+  new Uint8Array(ex.memory.buffer, ex.sim_inbuf(), bytes.length).set(bytes.slice(0, 511));
+}
+const isNight = d => { const h = d.getHours(); return h >= NIGHT_START || h < NIGHT_END; };
+
+function setClock() {
+  ex.sim_set_clock(1, wall.getHours(), wall.getMinutes(), wall.getDay(), wall.getDate(), wall.getMonth());
+  const h = wall.getHours();
+  ex.sim_set_weather(1, +$("temp").value, +$("wmo").value, h >= 7 && h < 17 ? 1 : 0);
+}
+
+function onNewSlot() {
+  curKind = ex.sim_slot_kind(); curStart = ex.sim_slot_start(); curDur = ex.sim_slot_dur();
+  const m = $("media");
+  if (curKind === 1 || curKind === 2) {
+    const list = curKind === 1 ? SCENES : SCRITTE, item = list[ex.sim_slot_index()];
+    m.src = item.data; m.style.display = "block";
+    log(KIND[curKind] + ": " + item.name, curDur);
+  } else {
+    m.style.display = "none";
+    log(KIND[curKind], curDur);
+  }
+  if (curKind !== 0) $("count").textContent = ++shown;
+}
+
+function log(txt, dur) {
+  const li = document.createElement("li");
+  li.innerHTML = `<b>${txt}</b> · ${Math.round(dur / 1000)} s`;
+  const ol = $("log"); ol.prepend(li);
+  while (ol.children.length > 40) ol.lastChild.remove();
+}
+
+function blit() {
+  const d = img.data;
+  for (let i = 0; i < fb.length; i++) {
+    const c = fb[i], j = i * 4;
+    d[j] = ((c >> 11) & 31) * 255 / 31; d[j + 1] = ((c >> 5) & 63) * 255 / 63; d[j + 2] = (c & 31) * 255 / 31; d[j + 3] = 255;
+  }
+  $("lcd").getContext("2d").putImageData(img, 0, 0);
+}
+
+function frame(now) {
+  const dt = Math.min(100, now - lastReal); lastReal = now;
+  if (running && !setupMode) {
+    const step = dt * speed;
+    simMs += step; wall = new Date(wall.getTime() + step);
+    const night = isNight(wall);
+    // Messaggio arrivato di notte: appena è giorno va a tutto schermo
+    if (msgPending && !night) { msgPending = false; ex.sim_takeover(simMs >>> 0, 300000); }
+    const msgActive = wall.getTime() < msgUntil ? 1 : 0;
+    setClock();
+    if (ex.sim_tick(simMs >>> 0, night ? 1 : 0, msgActive, special ? 1 : 0, SCENES.length, SCRITTE.length)) onNewSlot();
+    totalTime += step; if (curKind === 0) clockTime += step;
+    // Luminosità notturna simulata sullo schermo
+    $("lcd").style.filter = $("media").style.filter = night ? "brightness(.45)" : "none";
+  }
+  if (curKind !== 1 && curKind !== 2) blit();
+  const p = Math.min(1, (simMs - curStart) / curDur);
+  $("progress").style.width = (setupMode ? 0 : p * 100) + "%";
+  $("slot").textContent = setupMode ? "Configurazione Wi-Fi" : KIND[curKind];
+  $("clocktxt").textContent = wall.toLocaleString("it-IT", { weekday: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" })
+    + (isNight(wall) ? " · notte" : "");
+  if (totalTime > 0) $("sharec").textContent = Math.round(100 * clockTime / totalTime) + "%";
+  requestAnimationFrame(frame);
+}
+
+// --- Controlli ----------------------------------------------------------------
+$("play").onclick = () => { running = !running; $("play").textContent = running ? "Pausa" : "Riprendi"; };
+document.querySelectorAll("#speed button").forEach(b => b.onclick = () => {
+  speed = +b.dataset.v; document.querySelectorAll("#speed button").forEach(x => x.classList.toggle("on", x === b));
+});
+document.querySelectorAll("#jump button").forEach(b => b.onclick = () => {
+  const h = +b.dataset.h; wall.setHours(Math.floor(h), Math.round((h % 1) * 60), 0, 0); clockTime = totalTime = 0;
+});
+$("skip").onclick = () => ex.sim_skip();
+$("temp").oninput = () => $("tempv").textContent = $("temp").value + "°";
+$("send").onclick = () => {
+  const t = $("msg").value.trim(); if (!t) return;
+  writeText(t); ex.sim_set_message();
+  msgUntil = wall.getTime() + 48 * 3600e3;
+  if (isNight(wall)) msgPending = true; else ex.sim_takeover(simMs >>> 0, 300000);
+  $("msg").value = "";
+};
+$("clearmsg").onclick = () => { msgUntil = 0; msgPending = false; };
+$("spbtn").onclick = () => {
+  special = !special; $("spbtn").classList.toggle("on", special);
+  writeText($("special").value); ex.sim_set_special();
+};
+$("special").onchange = () => { writeText($("special").value); ex.sim_set_special(); };
+$("setup").onclick = () => {
+  setupMode = !setupMode; $("setup").classList.toggle("on", setupMode);
+  $("setup").textContent = setupMode ? "Torna al ciclo" : "Mostra schermata Wi-Fi";
+  $("media").style.display = "none";
+  if (setupMode) { writeText("Cubo-di-Silvi"); ex.sim_show_setup(); }
+  else ex.sim_skip();
+};
+
+// --- Avvio --------------------------------------------------------------------
+(async () => {
+  const bin = Uint8Array.from(atob(WASM_B64), c => c.charCodeAt(0));
+  const stub = () => 0;
+  const { instance } = await WebAssembly.instantiate(bin, { wasi_snapshot_preview1: { fd_close: stub, fd_seek: stub, fd_write: stub } });
+  ex = instance.exports; ex._initialize();
+  fb = new Uint16Array(ex.memory.buffer, ex.sim_fb(), 240 * 240);
+  img = new ImageData(240, 240);
+  ex.sim_init((Math.random() * 2 ** 32) >>> 0, 0);
+  ex.sim_config(15, 40, 10, 30, 50, 90, 8, 16);
+  writeText("Edo"); ex.sim_set_signature();
+  writeText($("special").value); ex.sim_set_special();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

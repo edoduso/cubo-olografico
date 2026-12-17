@@ -1,0 +1,31 @@
+{
+  "ap_name": "Cubo-di-Silvi",
+  "hostname": "cubo",
+  "ota_password": "cambiami",
+  "signature": "Edo",
+  "welcome": "BENVENUTA|SILVI",
+  "lat": 45.6391,
+  "lon": 10.5078,
+  "tz": "CET-1CEST,M3.5.0,M10.5.0/3",
+  "rotation": 4,
+  "brightness_day": 80,
+  "brightness_night": 12,
+  "night_start": 20,
+  "night_end": 7,
+  "cycle": {
+    "day_clock": [15, 40],
+    "day_content": [10, 30],
+    "night_clock": [50, 90],
+    "night_content": [8, 16]
+  },
+  "messages": {
+    "server": "http://ntfy.sh",
+    "topic": "",
+    "hours": 48,
+    "takeover_seconds": 300
+  },
+  "special_dates": [
+    { "date": "12-25", "text": "BUON NATALE|SILVI" },
+    { "date": "01-01", "text": "BUON ANNO!" }
+  ]
+}

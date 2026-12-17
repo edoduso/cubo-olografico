@@ -1,0 +1,5 @@
+firmware/.pio/
+firmware/.vscode/
+.DS_Store
+__pycache__/
+*.ppm
