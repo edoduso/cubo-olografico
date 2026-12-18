@@ -42,23 +42,25 @@ Il codice in `firmware/src/core/` non dipende dall'hardware: gira identico sul c
 
 ## Installazione
 
-### 1. Compilare (sul Mac)
+### 1. Compilare (automatico, su GitHub)
 
-1. Installa [Visual Studio Code](https://code.visualstudio.com) e l'estensione **PlatformIO IDE**.
-2. Apri la cartella `firmware/` (File → Apri cartella).
-3. Clicca la spunta ✓ "Build" nella barra blu in basso. La prima volta PlatformIO scarica compilatore e librerie (qualche minuto).
-4. Il file da caricare è `firmware/.pio/build/cubo/firmware.bin`.
+Non serve installare niente: a ogni modifica GitHub compila da solo. In **Actions** → ultima esecuzione verde → sezione *Artifacts* ci sono due file:
+- `firmware-ponte` → `ponte.bin` (~370 KB), serve solo la prima volta;
+- `firmware` → `firmware.bin` (~690 KB), il firmware del cubo.
 
-### 2. Primo caricamento (senza cavi)
+### 2. Primo caricamento (senza cavi, in due passaggi)
 
-1. Con il cubo ancora sul firmware originale, apri `http://<IP-del-cubo>/update`.
-2. Scegli `firmware.bin` e carica. Il cubo si riavvia con il nuovo firmware.
-3. Al primo avvio il filesystem è vuoto: il cubo mostra il QR. Collegati all'hotspot `Cubo-di-Silvi` e scegli la rete.
-4. Apri `http://cubo.local` e carica:
+Il firmware originale lascia solo ~500 KB liberi per gli aggiornamenti e il nostro è più grande ("Error 4: not enough space"). Per questo si passa da un firmware ponte, piccolo, che a sua volta lascia spazio per quello vero.
+
+1. Con il cubo ancora sul firmware originale, apri `http://<IP-del-cubo>/update` e carica **`ponte.bin`**.
+2. Il cubo si riavvia e scrive **PONTE PRONTO** con un indirizzo (es. `192.168.0.145/update`). Se non trova il Wi-Fi, crea la rete aperta **Cubo-ponte**: collegati e usa `192.168.4.1/update`.
+3. Apri quell'indirizzo (utente `admin`, password `cubo`) e carica **`firmware.bin`**. Sul cubo compare la barra di avanzamento.
+4. Al primo avvio il filesystem è vuoto: il cubo mostra il QR. Collegati all'hotspot `Cubo-di-Silvi` e scegli la rete.
+5. Apri `http://cubo.local` e carica:
    - `media/scene/*` nella cartella **/scene**
    - `media/cubo/scritte/*.mono` nella cartella **/scritte** (le GIF in `media/scritte` servono al simulatore)
-   - `media/sistema/boot.jpg` nella cartella **/sys**
-5. Nelle **Impostazioni** inserisci canale ntfy, date speciali e benvenuto (esempio in [`docs/config.example.json`](docs/config.example.json)).
+   - `media/sistema/boot.jpg` nella cartella **/sys** (oppure i fotogrammi dell'animazione in **/sys/boot**)
+6. Nelle **Impostazioni** inserisci canale ntfy, date speciali e benvenuto (esempio in [`docs/config.example.json`](docs/config.example.json)).
 
 ### 3. Aggiornamenti successivi
 
