@@ -4,7 +4,7 @@
 //  Cartelle sul filesystem del cubo:
 //    /scene    immagini Ghibli (.jpg statiche o .gif animate)
 //    /scritte  scritte tremolanti (.mono consigliato, vedi tools/gif2mono.py; anche .gif)
-//    /sys      config.json, boot.jpg, stato dei messaggi
+//    /sys      config.json, boot.jpg o boot/ (animazione), stato dei messaggi
 // =============================================================================
 #pragma once
 #include <Arduino.h>
@@ -26,6 +26,8 @@ void gifUpdate(uint32_t nowMs);
 void gifStop();
 bool gifPlaying();
 
-bool showBootImage();                 // /sys/boot.jpg, se presente
+// Avvio: animazione /sys/boot/*.jpg (per animMs, poi resta l'ultimo fotogramma)
+// oppure, se manca, l'immagine fissa /sys/boot.jpg.
+bool showBootImage(uint32_t animMs = 4000);
 
 }  // namespace media

@@ -184,12 +184,22 @@ void ClockScreen::drawWeatherText(Sink &out, const ClockInfo &info) {
 // =============================================================================
 //  Messaggio a tutto schermo
 // =============================================================================
+static bool isAlnumLatin1(uint8_t c) {
+  return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c >= 0xC0 ||
+         c == 0x7F;   // il cuore conta come parola
+}
+
 void MessageScreen::layout(const char *text, bool hasSignature) {
   // Prova dal corpo più grande al più piccolo finché il testo sta nell'area.
+  // Se il testo ha a capo manuali ("|"), il primo giro accetta solo i corpi in cui
+  // ogni riga scritta da Edo sta intera; solo se nessuno va bene si torna a
+  // spezzare le righe automaticamente (secondo giro).
   const HFont *fonts[4] = {&FONT_MSG_XL, &FONT_MSG_L, &FONT_MSG_M, &FONT_MSG_S};
-  const int16_t maxW = 206;
+  const int16_t maxW = 220;   // 10 px di margine per lato
   const int16_t areaTop = 18, areaH = hasSignature ? 182 : 204;
+  const bool manualBreaks = strchr(text, '|') != nullptr;
 
+  for (uint8_t pass = manualBreaks ? 0 : 1; pass < 2; pass++)
   for (uint8_t fi = 0; fi < 4; fi++) {
     const HFont &f = *fonts[fi];
     nLines_ = 0;
@@ -210,7 +220,30 @@ void MessageScreen::layout(const char *text, bool hasSignature) {
       char word[48];
       uint8_t n = 0;
       while (*p && *p != ' ' && *p != '|' && n < 47) word[n++] = *p++;
+      // Faccine e punteggiatura isolate (":)", "!", "?") restano attaccate alla
+      // parola precedente, così non finiscono da sole su una riga (se ci stanno).
+      const uint8_t n0 = n;
+      const char *p0 = p;
+      for (;;) {
+        const char *q = p;
+        while (*q == ' ') q++;
+        const char *e = q;
+        bool sym = *q && *q != '|';
+        while (*e && *e != ' ' && *e != '|') {
+          if (isAlnumLatin1((uint8_t)*e)) sym = false;
+          e++;
+        }
+        if (!sym || n + 1 + (e - q) > 47) break;
+        word[n++] = ' ';
+        while (q < e) word[n++] = *q++;
+        p = e;
+      }
       word[n] = 0;
+      if (n != n0 && textWidth(f, word) > maxW) {   // insieme non stanno: si separano
+        n = n0;
+        p = p0;
+        word[n] = 0;
+      }
       if (textWidth(f, word) > maxW) { ok = false; break; }
       char test[96];
       uint8_t cl = (uint8_t)strlen(cur);
@@ -224,7 +257,7 @@ void MessageScreen::layout(const char *text, bool hasSignature) {
       if (strlen(test) < sizeof(cur) && textWidth(f, test) <= maxW) {
         memcpy(cur, test, strlen(test) + 1);
       } else {
-        if (nLines_ >= 6) { ok = false; break; }
+        if (pass == 0 || nLines_ >= 6) { ok = false; break; }   // giro 0: niente a capo automatici
         memcpy(lines_[nLines_++], cur, sizeof(cur));
         memcpy(cur, word, n + 1);
       }
@@ -288,17 +321,12 @@ void MessageScreen::update(Sink &out, uint32_t ms) {
 // =============================================================================
 void SetupScreen::draw(Sink &out, uint8_t *mem, const char *apName) {
   out.fillRect(0, 0, SCREEN, SCREEN, col::BLACK);
-  MonoCanvas txt = {SCREEN, 122, mem};
+  MonoCanvas txt = {SCREEN, 76, mem};
   txt.clear();
-  drawTextCentered(txt, FONT_MSG_M, "CIAO!", SCREEN / 2, 46, 0, 0);
-  txt.push(out, 0, 0, col::ACCENT, col::BLACK);
-  txt.clear();
-  drawTextCentered(txt, FONT_UI_M, "Non trovo il Wi-Fi :(", SCREEN / 2, 74);
-  drawTextCentered(txt, FONT_UI_M, "Inquadra il QR col telefono", SCREEN / 2, 96);
-  drawTextCentered(txt, FONT_UI_M, "e scegli la tua rete", SCREEN / 2, 118);
-  // copre solo la parte sotto il saluto, per non cancellarlo
-  MonoCanvas lower = {SCREEN, 66, txt.buf + txt.stride() * 56};
-  lower.push(out, 0, 56, col::INK, col::BLACK);
+  drawTextCentered(txt, FONT_UI_M, "Non trovo il Wi-Fi :(", SCREEN / 2, 26);
+  drawTextCentered(txt, FONT_UI_M, "Inquadra il QR col telefono", SCREEN / 2, 48);
+  drawTextCentered(txt, FONT_UI_M, "e scegli la tua rete", SCREEN / 2, 70);
+  txt.push(out, 0, 18, col::INK, col::BLACK);   // blocco testo+QR centrato in verticale
 
   // QR "WIFI:" → il telefono propone di collegarsi all'hotspot del cubo.
   char payload[64];
@@ -316,7 +344,7 @@ void SetupScreen::draw(Sink &out, uint8_t *mem, const char *apName) {
     for (uint8_t x = 0; x < qr.size; x++)
       if (qrcode_getModule(&qr, x, y)) q.fillRect((x + quiet) * scale, (y + quiet) * scale, scale, scale);
   // Moduli neri su fondo bianco: i lettori QR vogliono il bordo chiaro.
-  q.push(out, (SCREEN - side) / 2, 128, col::BLACK, col::INK);
+  q.push(out, (SCREEN - side) / 2, 112, col::BLACK, col::INK);
 }
 
 void drawStatus(Sink &out, uint8_t *mem, const char *title, const char *line) {

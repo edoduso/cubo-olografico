@@ -27,7 +27,8 @@ PATRICK = os.path.join(FONTS, "PatrickHand-Regular.ttf")
 
 ASCII = [chr(c) for c in range(0x20, 0x7F)]
 LATIN1_LETTERS = [chr(c) for c in range(0xC0, 0x100) if chr(c) not in "×÷"]
-FULL = ASCII + LATIN1_LETTERS + ["°"]
+HEART = "\x7f"   # cuore ❤: il firmware converte U+2764/U+2665 in questo codice
+FULL = ASCII + LATIN1_LETTERS + ["°", HEART]
 
 # nome C, file, corpo (px), caratteri, ingrossamento tratto (frazione del corpo)
 SPECS = [
@@ -51,7 +52,18 @@ def render_glyph(font, cmap, ch, stroke):
     img = Image.new("L", (size * 3, size * 3), 0)
     d = ImageDraw.Draw(img)
     ox, oy = pad, pad * 2          # origine sulla linea di base
-    if ord(ch) in cmap:
+    if ch == HEART:
+        # cuore pieno disegnato a mano: due lobi + punta, alto come una maiuscola
+        cap = size * 0.62
+        r = cap * 0.29
+        x0 = ox + stroke + 1
+        top = oy - cap
+        cx = x0 + 2 * r
+        for lx in (x0 + r, x0 + 3 * r):
+            d.ellipse([lx - r, top, lx + r, top + 2 * r], fill=255)
+        d.polygon([(x0 + 0.08 * r, top + 1.35 * r), (x0 + 3.92 * r, top + 1.35 * r), (cx, oy)], fill=255)
+        adv = 4 * r + 2 * stroke + 2
+    elif ord(ch) in cmap:
         d.text((ox, oy), ch, font=font, fill=255, anchor="ls", stroke_width=stroke, stroke_fill=255)
         adv = font.getlength(ch)
     else:

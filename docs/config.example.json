@@ -13,10 +13,22 @@
   "night_start": 20,
   "night_end": 7,
   "cycle": {
-    "day_clock": [15, 40],
-    "day_content": [10, 30],
-    "night_clock": [50, 90],
-    "night_content": [8, 16]
+    "day_clock": [
+      15,
+      40
+    ],
+    "day_content": [
+      10,
+      30
+    ],
+    "night_clock": [
+      50,
+      90
+    ],
+    "night_content": [
+      8,
+      16
+    ]
   },
   "messages": {
     "server": "http://ntfy.sh",
@@ -25,7 +37,17 @@
     "takeover_seconds": 300
   },
   "special_dates": [
-    { "date": "12-25", "text": "BUON NATALE|SILVI" },
-    { "date": "01-01", "text": "BUON ANNO!" }
+    {
+      "date": "12-25",
+      "text": "BUON NATALE"
+    },
+    {
+      "date": "pasqua",
+      "text": "BUONA PASQUA"
+    },
+    {
+      "date": "02-14",
+      "text": "AUGURI ❤"
+    }
   ]
 }

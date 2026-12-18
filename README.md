@@ -70,6 +70,17 @@ Dalla pagina **Aggiorna firmware** carica il firmware ufficiale GeekMagic `FW-Cu
 
 Se il cubo non si avviasse più, serve un adattatore USB-seriale a 3,3 V e `esptool.py` (vedi [Times-Z/GeekMagic-Open-Firmware](https://github.com/Times-Z/GeekMagic-Open-Firmware) per i contatti sulla scheda).
 
+## Date speciali
+
+In `special_dates` (pagina del cubo → Configurazione) ogni voce ha `date` nel formato `MM-GG`, oppure `"pasqua"` (il cubo calcola da solo la data di ogni anno), e `text`. Nel testo:
+- `|` forza un a capo;
+- `❤` diventa un cuore disegnato a mano (le altre emoji vengono ignorate);
+- faccine e punteggiatura isolate come `:)` restano attaccate alla parola prima.
+
+## Animazione di avvio
+
+Se la cartella **/sys/boot** contiene dei JPG 240×240 (`00.jpg`, `01.jpg`, …), all'accensione il cubo li riproduce in ordine (110 ms a fotogramma) per circa 4 secondi. Poi resta sull'ultimo fotogramma mentre si collega al Wi-Fi. Se la cartella è vuota, mostra `/sys/boot.jpg`.
+
 ## Perché le scritte sono in formato .mono
 
 Il decoder GIF sull'ESP8266 richiede circa 24 KB di RAM in un unico blocco, troppi con Wi-Fi e server web attivi. Le scritte sono solo bianco e nero, quindi `tools/gif2mono.py` le converte in 4 fotogrammi a 1 bit compressi: il cubo le disegna con 7 KB e il risultato è identico alla GIF. Le scene restano JPG. Una scena GIF animata a colori funziona solo se in quel momento c'è abbastanza memoria; altrimenti il cubo mostra l'orologio.

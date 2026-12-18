@@ -11,7 +11,9 @@
 #include "core/player.h"
 
 struct SpecialDate {
-  uint8_t month = 0, day = 0;   // 1-12, 1-31
+  // month 1-12 e day 1-31; month = EASTER_MONTH indica "pasqua" (data mobile, calcolata ogni anno)
+  static constexpr uint8_t EASTER_MONTH = 13;
+  uint8_t month = 0, day = 0;
   char text[120] = "";          // testo in UTF-8, "|" = a capo
 };
 

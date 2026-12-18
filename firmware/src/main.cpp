@@ -70,11 +70,25 @@ bool isNight(const struct tm &t) {
   return s > e ? (h >= s || h < e) : (h >= s && h < e);   // es. 20→7 attraversa la mezzanotte
 }
 
+// Domenica di Pasqua (calendario gregoriano, algoritmo di Meeus/Jones/Butcher).
+void easterDate(int y, uint8_t &month, uint8_t &day) {
+  int a = y % 19, b = y / 100, c = y % 100, d = b / 4, e = b % 4;
+  int f = (b + 8) / 25, g = (b - f + 1) / 3, h = (19 * a + b - d - g + 15) % 30;
+  int i = c / 4, k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7;
+  int m = (a + 11 * h + 22 * l) / 451;
+  month = (h + l - 7 * m + 114) / 31;
+  day = (h + l - 7 * m + 114) % 31 + 1;
+}
+
 // Messaggio della data speciale di oggi (Latin-1 maiuscolo), se esiste.
 bool specialToday(const struct tm &t) {
+  uint8_t em, ed;
+  easterDate(t.tm_year + 1900, em, ed);
   for (uint8_t i = 0; i < gSettings.nDates; i++) {
     const SpecialDate &d = gSettings.dates[i];
-    if (d.month == t.tm_mon + 1 && d.day == t.tm_mday) {
+    bool easter = d.month == SpecialDate::EASTER_MONTH;
+    if ((easter && em == t.tm_mon + 1 && ed == t.tm_mday) ||
+        (!easter && d.month == t.tm_mon + 1 && d.day == t.tm_mday)) {
       utf8ToLatin1(d.text, gSpecialText, sizeof(gSpecialText), true);
       return gSpecialText[0] != 0;
     }
@@ -267,6 +281,7 @@ void setup() {
   LittleFS.mkdir("/sys");
   LittleFS.mkdir("/scene");
   LittleFS.mkdir("/scritte");
+  LittleFS.mkdir("/sys/boot");
   settings::load();
 
   hw::displayBegin(gSettings.rotation);

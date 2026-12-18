@@ -69,7 +69,8 @@ String toJson() {
   for (uint8_t i = 0; i < s.nDates; i++) {
     JsonObject o = dates.add<JsonObject>();
     char md[6];
-    snprintf(md, sizeof(md), "%02u-%02u", s.dates[i].month, s.dates[i].day);
+    if (s.dates[i].month == SpecialDate::EASTER_MONTH) snprintf(md, sizeof(md), "pasqua");
+    else snprintf(md, sizeof(md), "%02u-%02u", s.dates[i].month, s.dates[i].day);
     o["date"] = md;   // formato MM-GG
     o["text"] = s.dates[i].text;
   }
@@ -116,7 +117,12 @@ bool fromJson(const String &json, String &error) {
       if (s.nDates >= Settings::MAX_DATES) break;
       const char *md = o["date"] | "";
       unsigned mo = 0, dy = 0;
-      if (sscanf(md, "%u-%u", &mo, &dy) != 2 || mo < 1 || mo > 12 || dy < 1 || dy > 31) continue;
+      if (strcasecmp(md, "pasqua") == 0) {
+        mo = SpecialDate::EASTER_MONTH;
+        dy = 1;
+      } else if (sscanf(md, "%u-%u", &mo, &dy) != 2 || mo < 1 || mo > 12 || dy < 1 || dy > 31) {
+        continue;
+      }
       SpecialDate &sd = s.dates[s.nDates++];
       sd.month = mo;
       sd.day = dy;

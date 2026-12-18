@@ -77,11 +77,16 @@ int main(int argc, char **argv) {
   }
 
   // --- Messaggi ----------------------------------------------------------------
-  const char *msgs[][2] = {{"BUSTINA STASERA?", "Edo"},
-                           {"BUON COMPLEANNO SILVI! CHE SCHIFO CHE SCHIFO", ""},
-                           {"NON \xC8 BANALE", "Edo"},
-                           {"SAH", ""}};
-  for (int i = 0; i < 4; i++) {
+  // Le date speciali scelte per Silvi (\x7F = cuore), più un messaggio firmato.
+  const char *msgs[][2] = {{"AUGURI \x7F", ""},
+                           {"MI HAI FATTO UN REGALO?", ""},
+                           {"BUON NATALE", ""},
+                           {"BUONA PASQUA", ""},
+                           {"OGGI ERAVAMO ALLE 3 CIME :)", ""},
+                           {"OGGI ERAVAMO AL VITTORIALE :)", ""},
+                           {"BUSTINA STASERA?", "Edo"}};
+  const int nMsgs = sizeof(msgs) / sizeof(msgs[0]);
+  for (int i = 0; i < nMsgs; i++) {
     MessageScreen ms;
     ms.begin(sink, mem, msgs[i][0], msgs[i][1]);
     ms.update(sink, 0);

@@ -188,6 +188,8 @@ void monoUpdate(uint32_t nowMs) {
   gMono.nextMs = nowMs + gMono.delayMs;
 }
 
+constexpr uint32_t kBootFrameMs = 110;   // ritmo dell'animazione di avvio (come le scritte)
+
 std::vector<String> list(const char *dir) {
   std::vector<String> out;
   File root = LittleFS.open(dir, "r");
@@ -276,7 +278,34 @@ void gifStop() {
 
 bool gifPlaying() { return gGif != nullptr || gMono.buf != nullptr; }
 
-bool showBootImage() {
+// Disegna un JPG 240×240 senza pulire prima lo schermo (niente sfarfallio tra fotogrammi).
+static bool drawJpgFrame(const String &path) {
+  TJpgDec.setJpgScale(1);
+  TJpgDec.setSwapBytes(false);
+  TJpgDec.setCallback(jpgOutput);
+  return TJpgDec.drawFsJpg(0, 0, path.c_str(), LittleFS) == JDR_OK;
+}
+
+bool showBootImage(uint32_t animMs) {
+  // 1) animazione: /sys/boot/*.jpg in ordine alfabetico, ripetuta per animMs,
+  //    poi resta l'ultimo fotogramma mentre il cubo si collega al Wi-Fi.
+  std::vector<String> frames = list("/sys/boot");
+  frames.erase(std::remove_if(frames.begin(), frames.end(),
+                              [](const String &p) { return !hasExt(p, ".jpg"); }),
+               frames.end());
+  if (!frames.empty()) {
+    gifStop();
+    const uint32_t start = millis();
+    size_t i = 0;
+    do {
+      uint32_t t0 = millis();
+      drawJpgFrame(frames[i]);
+      i = (i + 1) % frames.size();
+      while (millis() - t0 < kBootFrameMs) yield();   // decodifica inclusa nel tempo del fotogramma
+    } while (millis() - start < animMs || i != 0);     // finisce sempre a fine giro
+    return true;
+  }
+  // 2) immagine fissa
   if (!LittleFS.exists("/sys/boot.jpg")) return false;
   return show("/sys/boot.jpg");
 }

@@ -198,6 +198,8 @@ void utf8ToLatin1(const char *in, char *out, uint16_t cap, bool upper) {
       else if (cp == 0x201C || cp == 0x201D) put('"');
       else if (cp == 0x2026) { put('.'); put('.'); put('.'); }
       else if (cp == 0x2013 || cp == 0x2014) put('-');
+      else if (cp == 0x2764 || cp == 0x2665) put(0x7F);   // ❤ → glifo cuore dei font
+
       // altri simboli (emoji BMP, frecce…) ignorati
       p += 3;
     } else {                                           // 4 byte (emoji) o byte spuri

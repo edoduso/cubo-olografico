@@ -63,7 +63,7 @@ const char PAGE[] PROGMEM = R"HTML(<!doctype html>
 <input type="text" id="msg" placeholder="es. BUSTINA STASERA?"><button class="acc" onclick="sendMsg()">Mostra</button></div>
 
 <h2>File</h2><div class="card">
-<div class="row" style="margin-bottom:10px"><select id="dir" onchange="files()"><option>/scene</option><option>/scritte</option><option>/sys</option></select>
+<div class="row" style="margin-bottom:10px"><select id="dir" onchange="files()"><option>/scene</option><option>/scritte</option><option>/sys</option><option>/sys/boot</option></select>
 <input type="file" id="up" multiple accept=".jpg,.jpeg,.gif,.mono"><button class="acc" onclick="upload()">Carica</button></div>
 <table id="files"></table></div>
 
