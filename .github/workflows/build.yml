@@ -23,11 +23,11 @@ jobs:
         run: pip install platformio
       - name: Compila
         working-directory: firmware
-        run: pio run -e cubo
+        run: pio run -e cubo -e ponte
       - name: Dimensioni e uso della RAM
         working-directory: firmware
         run: |
-          ls -la .pio/build/cubo/firmware.bin
+          ls -la .pio/build/cubo/firmware.bin .pio/build/ponte/firmware.bin
           NM=$(ls ~/.platformio/packages/toolchain-xtensa/bin/*-nm | head -1)
           echo "--- simboli più grandi in RAM (.data/.bss) ---"
           $NM --size-sort -C -S .pio/build/cubo/firmware.elf | grep -E " [bBdDrR] " | grep -v " 0*[0-9a-f]\{1,2\} [a-zA-Z] " | tail -30; echo "--- totale per sezione ---"; $(dirname $NM)/*-size -A .pio/build/cubo/firmware.elf | grep -E "data|bss|rodata|irom|text"
@@ -35,3 +35,9 @@ jobs:
         with:
           name: firmware
           path: firmware/.pio/build/cubo/firmware.bin
+      - name: Prepara il firmware ponte
+        run: cp firmware/.pio/build/ponte/firmware.bin ponte.bin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware-ponte
+          path: ponte.bin
