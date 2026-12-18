@@ -24,9 +24,13 @@ jobs:
       - name: Compila
         working-directory: firmware
         run: pio run -e cubo
-      - name: Dimensioni
+      - name: Dimensioni e uso della RAM
         working-directory: firmware
-        run: ls -la .pio/build/cubo/firmware.bin
+        run: |
+          ls -la .pio/build/cubo/firmware.bin
+          NM=$(ls ~/.platformio/packages/toolchain-xtensa/bin/*-nm | head -1)
+          echo "--- simboli più grandi in RAM (.data/.bss) ---"
+          $NM --size-sort -C -S .pio/build/cubo/firmware.elf | grep -iE " [bBdD] " | tail -25
       - uses: actions/upload-artifact@v4
         with:
           name: firmware
