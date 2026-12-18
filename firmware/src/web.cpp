@@ -64,7 +64,7 @@ const char PAGE[] PROGMEM = R"HTML(<!doctype html>
 
 <h2>File</h2><div class="card">
 <div class="row" style="margin-bottom:10px"><select id="dir" onchange="files()"><option>/scene</option><option>/scritte</option><option>/sys</option></select>
-<input type="file" id="up" multiple accept=".jpg,.jpeg,.gif"><button class="acc" onclick="upload()">Carica</button></div>
+<input type="file" id="up" multiple accept=".jpg,.jpeg,.gif,.mono"><button class="acc" onclick="upload()">Carica</button></div>
 <table id="files"></table></div>
 
 <h2>Impostazioni</h2><div class="card"><textarea id="cfg" spellcheck="false"></textarea>

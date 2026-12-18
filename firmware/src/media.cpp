@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <new>
 
+#include "core/gfx.h"
 #include "display_hw.h"
 
 namespace media {
@@ -25,6 +26,18 @@ AnimatedGIF *gGif = nullptr;
 File gGifFile;
 uint32_t gNextFrameMs = 0;
 int16_t gOffX = 0, gOffY = 0;
+
+// --- Animazioni .mono (scritte): 1 bit/pixel, 7,2 KB di RAM invece dei ~24 KB del
+//     decoder GIF. Formato descritto in tools/gif2mono.py.
+struct MonoAnim {
+  File f;
+  uint8_t frames = 0, cur = 0;
+  uint16_t delayMs = 110;
+  uint32_t dataStart = 0;
+  uint8_t *buf = nullptr;     // 240×240 bit
+  uint32_t nextMs = 0;
+} gMono;
+constexpr uint16_t MONO_BYTES = 240 / 8 * 240;
 
 bool hasExt(const String &name, const char *ext) {
   String n = name;
@@ -99,6 +112,82 @@ void gifDraw(GIFDRAW *d) {
 
 }  // namespace
 
+// Legge un fotogramma compresso (PackBits) direttamente dal file nel buffer.
+bool monoReadFrame() {
+  uint8_t hdr[2];
+  if (gMono.f.read(hdr, 2) != 2) return false;
+  int32_t left = hdr[0] | (hdr[1] << 8);
+  uint8_t chunk[128];
+  uint16_t out = 0;
+  auto next = [&](uint8_t &b) -> bool {
+    if (left <= 0) return false;
+    left--;
+    return gMono.f.read(&b, 1) == 1;
+  };
+  while (out < MONO_BYTES) {
+    uint8_t c;
+    if (!next(c)) return false;
+    if (c < 128) {
+      uint16_t n = c + 1;
+      if (n > left || out + n > MONO_BYTES) return false;
+      if (gMono.f.read(chunk, n) != n) return false;
+      left -= n;
+      memcpy(gMono.buf + out, chunk, n);
+      out += n;
+    } else {
+      uint8_t v;
+      if (!next(v)) return false;
+      uint16_t n = 257 - c;
+      if (out + n > MONO_BYTES) return false;
+      memset(gMono.buf + out, v, n);
+      out += n;
+    }
+  }
+  if (left > 0) gMono.f.seek(left, SeekCur);
+  return true;
+}
+
+void monoStop() {
+  if (gMono.f) gMono.f.close();
+  free(gMono.buf);
+  gMono.buf = nullptr;
+}
+
+bool monoStart(const String &path) {
+  gMono.f = LittleFS.open(path, "r");
+  if (!gMono.f) return false;
+  uint8_t h[11];
+  if (gMono.f.read(h, 11) != 11 || memcmp(h, "HMO1", 4) != 0) {
+    monoStop();
+    return false;
+  }
+  gMono.frames = h[4];
+  gMono.delayMs = h[9] | (h[10] << 8);
+  if (gMono.delayMs < 40) gMono.delayMs = 40;
+  gMono.dataStart = gMono.f.position();
+  gMono.cur = 0;
+  gMono.nextMs = 0;
+  gMono.buf = (uint8_t *)malloc(MONO_BYTES);
+  if (!gMono.buf || !gMono.frames) {
+    monoStop();
+    return false;
+  }
+  return true;
+}
+
+void monoUpdate(uint32_t nowMs) {
+  if (!gMono.buf || (int32_t)(nowMs - gMono.nextMs) < 0) return;
+  if (gMono.cur == 0) gMono.f.seek(gMono.dataStart, SeekSet);
+  if (!monoReadFrame()) {   // file danneggiato: si ferma sull'ultimo fotogramma valido
+    monoStop();
+    return;
+  }
+  core::MonoCanvas cv = {240, 240, gMono.buf};
+  cv.push(hw::sink(), 0, 0, core::col::INK, core::col::BLACK);
+  gMono.cur = (gMono.cur + 1) % gMono.frames;
+  gMono.nextMs = nowMs + gMono.delayMs;
+}
+
 std::vector<String> list(const char *dir) {
   std::vector<String> out;
   File root = LittleFS.open(dir, "r");
@@ -120,7 +209,7 @@ void scan() {
   for (auto &p : list("/scene"))
     if (hasExt(p, ".jpg") || hasExt(p, ".jpeg") || hasExt(p, ".gif")) gScenes.push_back(p);
   for (auto &p : list("/scritte"))
-    if (hasExt(p, ".gif") || hasExt(p, ".jpg")) gScritte.push_back(p);
+    if (hasExt(p, ".mono") || hasExt(p, ".gif") || hasExt(p, ".jpg")) gScritte.push_back(p);
   Serial.printf("[media] %u scene, %u scritte\n", gScenes.size(), gScritte.size());
 }
 
@@ -141,6 +230,7 @@ bool show(const String &path) {
     int16_t x = w < 240 ? (240 - w) / 2 : 0, y = h < 240 ? (240 - h) / 2 : 0;
     return TJpgDec.drawFsJpg(x, y, path.c_str(), LittleFS) == JDR_OK;
   }
+  if (hasExt(path, ".mono")) return monoStart(path);
   if (hasExt(path, ".gif")) {
     gGif = new (std::nothrow) AnimatedGIF();
     if (!gGif) {
@@ -162,6 +252,7 @@ bool show(const String &path) {
 }
 
 void gifUpdate(uint32_t nowMs) {
+  monoUpdate(nowMs);
   if (!gGif || (int32_t)(nowMs - gNextFrameMs) < 0) return;
   int delayMs = 0;
   int r = gGif->playFrame(false, &delayMs);
@@ -175,6 +266,7 @@ void gifUpdate(uint32_t nowMs) {
 }
 
 void gifStop() {
+  monoStop();
   if (gGif) {
     gGif->close();
     delete gGif;
@@ -182,7 +274,7 @@ void gifStop() {
   }
 }
 
-bool gifPlaying() { return gGif != nullptr; }
+bool gifPlaying() { return gGif != nullptr || gMono.buf != nullptr; }
 
 bool showBootImage() {
   if (!LittleFS.exists("/sys/boot.jpg")) return false;

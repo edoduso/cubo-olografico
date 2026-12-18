@@ -3,7 +3,7 @@
 // -----------------------------------------------------------------------------
 //  Cartelle sul filesystem del cubo:
 //    /scene    immagini Ghibli (.jpg statiche o .gif animate)
-//    /scritte  scritte tremolanti (.gif)
+//    /scritte  scritte tremolanti (.mono consigliato, vedi tools/gif2mono.py; anche .gif)
 //    /sys      config.json, boot.jpg, stato dei messaggi
 // =============================================================================
 #pragma once
@@ -19,8 +19,8 @@ String scenePath(uint16_t i);
 String scrittaPath(uint16_t i);
 std::vector<String> list(const char *dir);
 
-// Mostra un file a tutto schermo. Per le GIF avvia la riproduzione, che poi va
-// fatta avanzare con gifUpdate() fino a gifStop().
+// Mostra un file a tutto schermo. Per GIF e .mono avvia la riproduzione, che poi
+// va fatta avanzare con gifUpdate() fino a gifStop().
 bool show(const String &path);
 void gifUpdate(uint32_t nowMs);
 void gifStop();

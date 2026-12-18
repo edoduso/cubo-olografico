@@ -31,7 +31,9 @@ firmware/                 progetto PlatformIO
   src/*.cpp               parte specifica del cubo (display, file, rete, web)
   include/fonts_gen.h     font a mano generati (non modificare a mano)
 simulator/                anteprima nel browser: lo stesso codice compilato in WebAssembly
-media/scene, media/scritte, media/sistema   contenuti già pronti per il cubo (240×240)
+media/scene, media/sistema   contenuti già pronti per il cubo (240×240)
+media/scritte             scritte in GIF (originali, usate dal simulatore)
+media/cubo/scritte        le stesse scritte in formato .mono, da caricare sul cubo
 tools/                    script: font, scritte tremolanti, immagini, biglietto, test
 docs/                     progetto, impostazioni di esempio, biglietto
 ```
@@ -54,7 +56,7 @@ Il codice in `firmware/src/core/` non dipende dall'hardware: gira identico sul c
 3. Al primo avvio il filesystem è vuoto: il cubo mostra il QR. Collegati all'hotspot `Cubo-di-Silvi` e scegli la rete.
 4. Apri `http://cubo.local` e carica:
    - `media/scene/*` nella cartella **/scene**
-   - `media/scritte/*` nella cartella **/scritte**
+   - `media/cubo/scritte/*.mono` nella cartella **/scritte** (le GIF in `media/scritte` servono al simulatore)
    - `media/sistema/boot.jpg` nella cartella **/sys**
 5. Nelle **Impostazioni** inserisci canale ntfy, date speciali e benvenuto (esempio in [`docs/config.example.json`](docs/config.example.json)).
 
@@ -67,6 +69,10 @@ Dalla pagina del cubo → **Aggiorna firmware** (utente `admin`, password `ota_p
 Dalla pagina **Aggiorna firmware** carica il firmware ufficiale GeekMagic `FW-Cube-V7.1.24.bin` (repository [GeekMagicClock/HelloCubic-Lite](https://github.com/GeekMagicClock/HelloCubic-Lite)).
 
 Se il cubo non si avviasse più, serve un adattatore USB-seriale a 3,3 V e `esptool.py` (vedi [Times-Z/GeekMagic-Open-Firmware](https://github.com/Times-Z/GeekMagic-Open-Firmware) per i contatti sulla scheda).
+
+## Perché le scritte sono in formato .mono
+
+Il decoder GIF sull'ESP8266 richiede circa 24 KB di RAM in un unico blocco, troppi con Wi-Fi e server web attivi. Le scritte sono solo bianco e nero, quindi `tools/gif2mono.py` le converte in 4 fotogrammi a 1 bit compressi: il cubo le disegna con 7 KB e il risultato è identico alla GIF. Le scene restano JPG. Una scena GIF animata a colori funziona solo se in quel momento c'è abbastanza memoria; altrimenti il cubo mostra l'orologio.
 
 ## Messaggi a distanza (ntfy)
 
@@ -91,6 +97,7 @@ pip install ziglang
 |---|---|
 | `tools/fonts_gen.py` | rigenera i font a mano (`firmware/include/fonts_gen.h`) |
 | `tools/scritte.py` | crea le GIF delle scritte tremolanti (`"CHE\|SCHIFO"`: `\|` = a capo) |
+| `tools/gif2mono.py` | converte le GIF delle scritte nel formato `.mono` del cubo |
 | `tools/anima_isola.py` | prepara le scene per il cubo (nero puro, 240×240, JPG baseline) |
 | `tools/biglietto.py` | biglietto di istruzioni A6 da stampare |
 | `tools/host_test.cpp` | test sul PC: schermate in PPM e statistiche del ciclo |
