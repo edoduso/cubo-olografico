@@ -99,7 +99,7 @@
           <button data-h="19.9">19:54</button><button data-h="23">23:00</button><button data-h="3">3:00</button>
         </div>
       </div>
-      <p class="note">Dalle 20 alle 7 è notte: luminosità bassa e orologio per l'85% del tempo.</p>
+      <p class="note">Si parte alle 10:30. Di giorno l'orologio resta 15-40 s e le scene 10-30 s; dalle 20 alle 7 è notte: luminosità bassa e orologio per l'85% del tempo. "Avanti" passa subito al prossimo.</p>
     </section>
 
     <section>
@@ -153,7 +153,7 @@ const $ = id => document.getElementById(id);
 let ex, fb, img;                   // export WebAssembly, framebuffer, ImageData
 let speed = 1, running = true;
 let simMs = 0;                     // millisecondi del cubo dall'accensione
-let wall = new Date(); wall.setHours(21, 47, 0, 0);
+let wall = new Date(); wall.setHours(10, 30, 0, 0);   // si parte di giorno
 let msgUntil = 0, msgPending = false, special = false, setupMode = false;
 let lastReal = performance.now(), clockTime = 0, totalTime = 0, shown = 0;
 let curKind = 0, curStart = 0, curDur = 1;
@@ -266,6 +266,9 @@ $("setup").onclick = () => {
   img = new ImageData(240, 240);
   ex.sim_init((Math.random() * 2 ** 32) >>> 0, 0);
   ex.sim_config(15, 40, 10, 30, 50, 90, 8, 16);
+  // Primo giro breve: una scena compare dopo pochi secondi (poi il ciclo è quello vero)
+  ex.sim_tick(0, 0, 0, 0, SCENES.length, SCRITTE.length); onNewSlot();
+  setTimeout(() => ex.sim_skip(), 4000);
   writeText("Edo"); ex.sim_set_signature();
   writeText($("special").value); ex.sim_set_special();
   requestAnimationFrame(frame);
