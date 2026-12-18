@@ -12,7 +12,8 @@ struct Hooks {
   std::function<void()> onFilesChanged;              // upload / cancellazione
   std::function<void()> onSettingsChanged;           // config salvata
   std::function<void()> onSkip;                      // "avanti"
-  std::function<void(const String &)> onTestMessage; // prova messaggio
+  std::function<void(const String &)> onTestMessage;   // prova messaggio
+  std::function<void()> onClearMessage;                 // "Cancella messaggio"
   std::function<void()> onWifiReset;
   std::function<String()> statusJson;
 };

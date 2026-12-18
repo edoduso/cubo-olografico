@@ -65,6 +65,7 @@ class MessageScreen {
   int16_t baseline0_ = 0, step_ = 0;
   int8_t jitter_ = 1;
   bool hasSig_ = false;
+  bool sigDrawn_ = false;
   uint32_t lastFrame_ = 0xFFFFFFFF;
 };
 

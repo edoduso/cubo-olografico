@@ -109,10 +109,15 @@ void freeScreen() {
   gShown = Shown::None;
 }
 
+uint16_t gAllocFails = 0;   // schermate non disegnate per mancanza di RAM (vedi stato)
+
 bool allocScreen(size_t bytes) {
   freeScreen();
   gMem = (uint8_t *)malloc(bytes);
-  if (!gMem) Serial.printf("[mem] impossibile allocare %u byte\n", bytes);
+  if (!gMem) {
+    gAllocFails++;
+    Serial.printf("[mem] impossibile allocare %u byte\n", bytes);
+  }
   return gMem != nullptr;
 }
 
@@ -201,6 +206,16 @@ void updateShown(uint32_t nowMs, bool timeValid, const struct tm &t) {
   }
 }
 
+// Toglie il messaggio attuale; se è sullo schermo, passa subito oltre.
+void clearMessage() {
+  messages::clear();
+  if (gTakeover == TakeoverSrc::Message) {
+    gTakeover = TakeoverSrc::None;
+    gTakeoverRequested = false;
+  }
+  if (gShown == Shown::Message) gPlayer.skip();
+}
+
 void requestTakeover(TakeoverSrc src, uint32_t seconds) {
   if (seconds == 0) return;
   gTakeover = src;
@@ -261,6 +276,7 @@ String statusJson() {
   s += "\"file\":\"" + String(media::sceneCount()) + " scene, " + String(media::scrittaCount()) + " scritte\",";
   s += "\"wifi\":\"" + WiFi.SSID() + " (" + String(WiFi.RSSI()) + " dBm) " + WiFi.localIP().toString() + "\",";
   s += "\"memoria\":\"" + String(ESP.getFreeHeap()) + " B liberi, blocco max " + String(ESP.getMaxFreeBlockSize()) + " B\",";
+  s += "\"errori memoria\":\"" + String(gAllocFails) + "\",";
   s += "\"acceso da\":\"" + String(millis() / 60000) + " min\"";
   return s + "}";
 }
@@ -314,8 +330,13 @@ void setup() {
     gPlayer.skip();
   };
   hooks.onSkip = [] { gPlayer.skip(); };
+  hooks.onClearMessage = clearMessage;
   hooks.onTestMessage = [](const String &txt) {
     if (!txt.length()) return;
+    if (txt.startsWith("/cancella")) {   // stesso comando di ntfy
+      clearMessage();
+      return;
+    }
     messages::inject(txt.c_str(), epochNow());
     requestTakeover(TakeoverSrc::Message, 30);   // prova: 30 secondi a tutto schermo
   };

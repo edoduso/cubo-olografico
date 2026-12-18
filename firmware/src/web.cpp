@@ -12,6 +12,7 @@
 //    POST /api/delete?path=/scene/x   cancellazione
 //    POST /api/skip                   passa allo slot successivo
 //    POST /api/message  (testo nel corpo)   prova un messaggio senza ntfy
+//    POST /api/message-clear                toglie il messaggio attuale
 //    POST /api/wifi-reset             dimentica il Wi-Fi (riparte col QR)
 //    POST /api/reboot
 //    GET/POST /update                 aggiornamento firmware (utente "admin")
@@ -60,7 +61,7 @@ const char PAGE[] PROGMEM = R"HTML(<!doctype html>
 <a href="/update"><button>Aggiorna firmware</button></a></div></div>
 
 <h2>Prova un messaggio</h2><div class="card row">
-<input type="text" id="msg" placeholder="es. BUSTINA STASERA?"><button class="acc" onclick="sendMsg()">Mostra</button></div>
+<input type="text" id="msg" placeholder="es. BUSTINA STASERA?"><button class="acc" onclick="sendMsg()">Mostra</button><button onclick="clearMsg()">Cancella messaggio</button></div>
 
 <h2>File</h2><div class="card">
 <div class="row" style="margin-bottom:10px"><select id="dir" onchange="files()"><option>/scene</option><option>/scritte</option><option>/sys</option><option>/sys/boot</option></select>
@@ -81,6 +82,7 @@ async function upload(){const d=$('dir').value;for(const f of $('up').files){con
 await fetch('/api/upload?dir='+d,{method:'POST',body:fd})}$('up').value='';files();status()}
 async function loadCfg(){$('cfg').value=await (await fetch('/api/config')).text()}
 async function saveCfg(){$('cfgmsg').textContent=await post('/api/config',$('cfg').value)}
+async function clearMsg(){await post('/api/message-clear','');status()}
 async function sendMsg(){await post('/api/message',$('msg').value);$('msg').value=''}
 status();files();loadCfg();setInterval(status,5000);
 </script></body></html>)HTML";
@@ -161,6 +163,10 @@ void begin(const Hooks &h) {
   server.on("/api/message", HTTP_POST, [] {
     if (hooks.onTestMessage) hooks.onTestMessage(server.arg("plain"));
     sendOk();
+  });
+  server.on("/api/message-clear", HTTP_POST, [] {
+    if (hooks.onClearMessage) hooks.onClearMessage();
+    sendOk("messaggio cancellato");
   });
   server.on("/api/wifi-reset", HTTP_POST, [] {
     sendOk("Wi-Fi dimenticato, riavvio…");

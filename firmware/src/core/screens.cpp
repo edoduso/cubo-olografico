@@ -295,6 +295,7 @@ void MessageScreen::begin(Sink &out, uint8_t *mem, const char *text, const char 
     drawText(sigCv_, FONT_MSG_S, signature, SCREEN - 18 - w, 26);
   }
   lastFrame_ = 0xFFFFFFFF;
+  sigDrawn_ = false;
   out.fillRect(0, 0, SCREEN, SCREEN, col::BLACK);
 }
 
@@ -308,9 +309,14 @@ void MessageScreen::update(Sink &out, uint32_t ms) {
                      jitter_);
   }
   if (hasSig_) {
-    // La firma è nella parte bassa: la tela del testo copre le righe sopra.
-    cv_.push(out, 0, 0, col::INK, col::BLACK);
-    sigCv_.push(out, 0, 204, col::ACCENT, col::BLACK);
+    // Si invia solo la parte di tela sopra la firma: inviarla intera ricopriva
+    // la firma di nero a ogni fotogramma (= firma che lampeggia).
+    MonoCanvas top = {SCREEN, 204, cv_.buf};
+    top.push(out, 0, 0, col::INK, col::BLACK);
+    if (!sigDrawn_) {   // la firma è ferma: basta disegnarla una volta
+      sigCv_.push(out, 0, 204, col::ACCENT, col::BLACK);
+      sigDrawn_ = true;
+    }
   } else {
     cv_.push(out, 0, 0, col::INK, col::BLACK);
   }
